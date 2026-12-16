@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestion des tâches</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,sans-serif;max-width:640px;margin:auto;padding:16px}
+form,li{display:flex;gap:8px;align-items:center;flex-wrap:wrap}input[type=text]{flex:1;min-width:0;padding:8px}
+ul{padding:0}li{padding:8px 0;border-bottom:1px solid #ddd}span.t{flex:1;min-width:120px;overflow-wrap:anywhere}
+.done span.t{text-decoration:line-through;color:#888}#err{color:#b00}
+</style>
+</head>
+<body>
+<h1>Mes tâches</h1>
+<form id="f"><input type="text" id="titre" maxlength="100" placeholder="Titre" aria-label="Titre"><button>Ajouter</button></form>
+<p id="err" role="alert"></p><p id="count"></p><ul id="list"></ul>
+<dialog id="dlg"><form method="dialog"><p>Supprimer cette tâche ?</p><button value="ok">Confirmer</button><button value="non">Annuler</button></form></dialog>
+<script>
+const $=id=>document.getElementById(id);
+let tasks=[];
+try{tasks=JSON.parse(localStorage.getItem('tasks'))||[]}catch(e){}
+let editing=null;
+const save=()=>{localStorage.setItem('tasks',JSON.stringify(tasks));render()};
+const el=(tag,props)=>Object.assign(document.createElement(tag),props);
+function render(){
+  $('list').replaceChildren(...tasks.map(t=>{
+    const li=el('li',{className:t.done?'done':''});
+    if(editing===t){
+      const i=el('input',{type:'text',value:t.title,maxLength:100});
+      const ok=()=>{const v=i.value.trim();$('err').textContent=v?'':'Le titre est obligatoire';if(v)t.title=v;editing=null;save()};
+      i.onkeydown=e=>{if(e.key==='Enter')ok();if(e.key==='Escape'){editing=null;render()}};
+      li.append(i,el('button',{textContent:'Enregistrer',onclick:ok}));
+      setTimeout(()=>i.focus());
+    }else{
+      li.append(
+        el('input',{type:'checkbox',checked:t.done,onchange:e=>{t.done=e.target.checked;save()}}),
+        el('span',{className:'t',textContent:t.title}),
+        el('small',{textContent:t.done?'Terminée':'À faire'}),
+        el('button',{textContent:'Modifier',onclick:()=>{editing=t;render()}}),
+        el('button',{textContent:'Supprimer',onclick:()=>{
+          const d=$('dlg');d.returnValue='';
+          d.onclose=()=>{if(d.returnValue==='ok'){tasks=tasks.filter(x=>x!==t);save()}};
+          d.showModal()}}));
+    }
+    return li;
+  }));
+  $('count').textContent=tasks.length?tasks.filter(t=>!t.done).length+' tâche(s) restante(s)':'Aucune tâche pour le moment';
+}
+$('f').onsubmit=e=>{
+  e.preventDefault();
+  const v=$('titre').value.trim();
+  $('err').textContent=v?'':'Le titre est obligatoire';
+  if(!v)return;
+  tasks.push({title:v,done:false});$('titre').value='';save();
+};
+render();
+</script>
+</body>
+</html>
